@@ -73,21 +73,22 @@ public class ClassGenerator {
         int lines = b.length();
         StringBuilder m = new StringBuilder();
 
-        String[] ops = {"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", 
-                        "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
-                        "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", 
-                        "A", "B", "C", "D", "E", "F", "G", "H", "I", "J",
-                        "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T",
-                        "U", "V", "W", "X", "Y", "Z"};
+        String[] prefixes = {"computeOp", "processData", "analyzeInput", "transformValue", "validateConfig",
+                            "buildResult", "generateOutput", "loadSettings", "saveState", "initEngine",
+                            "executeLogic", "filterRecords", "aggregateMetrics", "normalizeData", "encryptBytes",
+                            "decryptBytes", "hashInput", "signMessage", "verifySignature", "compressFile",
+                            "decompressData", "splitString", "mergeObjects", "mapValues", "reduceItems"};
 
         int idx = 0;
         while (lines < targetLines) {
             lines += 40;
-            String op = ops[idx % ops.length];
-            idx++;
-            m.append("    // Method ").append(op).append("\n");
-            m.append("    public static int ").append(op).append("() {\n");
+            int num = idx % 26;
+            String op = prefixes[(idx / 26) % prefixes.length];
+            String charOp = String.valueOf((char)('a' + num % 26));
+            m.append("    // Method ").append(op).append(num).append(charOp).append("\n");
+            m.append("    public static int ").append(op).append(num).append(charOp).append("() {\n");
             m.append("        throw new RuntimeException(\"not implemented\");\n    }\n\n");
+            idx++;
         }
 
         b.append(m);
