@@ -26,8 +26,8 @@ mvn compile exec:java -Dexec.mainClass="com.vibecode.ClassGenerator" -Dexec.args
 
 ### Run Build Pipeline
 ```bash
-# Clean build + compile + run tests
-mvn clean compile test
+# Clean build + compile + run tests (for generated project)
+cd generated && mvn clean compile test
 
 # Skip tests
 mvn clean compile -DskipTests
@@ -46,16 +46,19 @@ mvn jmh:cmp results1/results2
 
 ```
 src/main/java/com/vibecode/
-  ├── ClassGenerator.java       # Main class generator (efficient, template-based)
-  └── VibecodeBenchmark.java    # Original benchmark placeholder
+  └── ClassGenerator.java       # Main class generator (creates standalone project)
 
 src/test/java/com/vibecode/
   ├── VibecodeBenchmarkTest.java
-  ├── VibecodeAppTest.java
-  └── [Generated:]*Test.java    # Auto-generated unit tests
+  └── VibecodeAppTest.java
 
 benchmarks/
   └── BenchmarkBuild.java       # JMH benchmark for measuring
+
+generated/                      # Created from scratch on each generation run
+  ├── pom.xml                   # Standalone Maven project for generated code
+  ├── src/main/java/            # Generated .java classes
+  └── src/test/java/            # Generated unit tests
 ```
 
 ## Key Dependencies
@@ -141,7 +144,8 @@ All tests use JUnit 5 + Mockito annotations.
 ### ClassGenerator Customization
 ```java
 // Change output directories
-private static final Path SRC = Paths.get("src/main/java/com/vibecode");
+private static final Path GENERATED_SRC = Paths.get("generated/src/main/java/com/vibecode");
+private static final Path GENERATED_TEST = Paths.get("generated/src/test/java/com/vibecode");
 
 // Change line targets
 int target = Math.min(1000, Math.max(500, Integer.parseInt(args[1])))
