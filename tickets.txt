@@ -1,0 +1,37 @@
+# Web Service for Class Generator - Created: 2026-05-02
+# Following Agile methodology from SYSTEM_IMPROVEMENTS.md
+
+ID: TKT-001
+Title: REST API endpoints using JAX-RS (Jersey)
+Description: Add REST API to generate classes and download as ZIP. GET POST /api/generate, GET /download/{fileName}
+Acceptance Criteria: Accepts count, lines, outputDir; returns JSON response; validates input parameters; compiled successfully
+Priority: High
+Dependencies: TKT-002
+Status: Done
+
+ID: TKT-002
+Title: Add Jersey web application context
+Description: Configure jersey-grizzly2-servlet in pom.xml. Add @ApplicationPath("/api") class.
+Acceptance Criteria: Jersey dependency added; @ApplicationPath annotation configured
+Priority: High
+Dependencies: None
+Status: Done
+
+ID: TKT-003
+Title: Web UI with HTML
+Description: Create static HTML pages. Form with count, lines, outputDir inputs. JS triggers API calls
+Acceptance Criteria: index.html with form; submit triggers API; displays results
+Priority: Medium
+Dependencies: TKT-002
+Status: Done
+
+ID: TKT-004
+Title: Integration tests for web service
+Description: Add HTTP-based integration tests and remove Jersey test framework dependency
+Acceptance Criteria: HTTP tests verify API endpoints, download test files, test input validation
+Priority: High
+Dependencies: TKT-001, TKT-002, TKT-003
+Status: Done
+
+# TKT-004 Complete: Created ApiTest.java with HTTP client tests instead of Jersey test framework
+# Tests are now in src/test/java/com/vibecode/api/ApiTest.java
