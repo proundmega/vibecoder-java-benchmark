@@ -1,107 +1,62 @@
 # Vibecode Benchmark Suite
 
-Measures Java build and compile+test pipeline performance by generating thousands of classes programmatically.
+Measures Java build/compile+test pipeline performance by generating thousands of Java classes programmatically.
 
-## Quick Setup
+## Mandatory Methodology: IPEE
 
-**Prerequisites:**
-- Java 17+ (`java -version`)
-- Maven (`mvn --version`)
+All coding sessions must use the IPEE methodology (from `ai/prompt/IPEE_methodology.md`):
 
-Install Maven if needed:
-```bash
-curl -sL https://keystore.apache.org/repos/repos/apache/maven/maven-3/3.9.6/binaries/apache-maven-3.9.6-binaries/apache-maven-3.9.6-bin.tar.gz | tar xz -C /opt
-ln -s /opt/apache-maven-3.9.6/bin/mvn /usr/local/bin/mvn
-```
+1. **Identify**: Define problem, inputs, outputs, constraints, edge cases
+2. **Plan**: Brainstorm solutions, evaluate complexity, select strategy
+3. **Execute**: Implement with best practices, clear responsibilities
+4. **Evaluate**: Test against expected outcomes, gather feedback
 
-## Core Commands
+Skipping any step is **not permitted**.
 
-### Generate Classes
-```bash
-# Default: 100 classes, 80 lines each
-mvn compile exec:java -Dexec.mainClass="com.vibecode.ClassGenerator" -DskipTests
+## Prerequisites
 
-# Custom: COUNT LINES
-mvn compile exec:java -Dexec.mainClass="com.vibecode.ClassGenerator" -Dexec.args="500 750"
-```
+- Java 17+
+- Maven
 
-### Build Pipeline
-```bash
-# Full pipeline: install Maven → generate → clean → compile → test
-./vibecode.sh
+## Entry Point & Output
 
-# Clean + compile + test (skip generation if already generated)
-mvn clean compile test
+**Generator**: `ClassGenerator.java` entry point  
+**Output location for generated classes**: `target/generation/test/` (NOT `generated/`)
 
-# Build only (skip tests)
-mvn clean compile -DskipTests
-```
+Generator CLI: `mvn compile exec:java -Dexec.mainClass="com.vibecode.ClassGenerator" -Dexec.args="COUNT LINES [OUTPUT_DIR]"`
 
-## Testing
+## Commands
 
-```bash
-# All tests (generated tests are @Disabled by default)
-mvn test
+| Goal | Command |
+|------|---------|
+| Full pipeline (gen → clean → compile → test) | `./vibecode.sh` |
+| Generate classes (default: 100, 80 lines) | `mvn compile exec:java -Dexec.mainClass="com.vibecode.ClassGenerator" -DskipTests` |
+| Single run: run + compile + test (no gen) | `mvn clean compile test` |
+| Build only (skip tests) | `mvn clean compile -DskipTests` |
+| Run a single test | `mvn test -Dtest=ClassNameTest` |
+| JMH timed benchmark | `mvn jmh:run` |
 
-# Single test
-mvn test -Dtest=ClassNameTest
+## Test Tips
 
-# Verbose output
-mvn test -X
+- Generated tests are disabled by default  
+- Run all tests visible: `mvn test -DfailIfNoTests=false`  
+- Build-time reports: `mvn test -Dsurefire.reportNameSuffix=results`
 
-# View reports
-mvn test -Dsurefire.reportNameSuffix=results
-```
+## JMH Configuration
 
-## JMH Benchmark
+`pom.xml` matches JMH patterns: `<includes>.*/Benchmark.*</includes>`
 
-```bash
-# Run benchmark (timed mode)
-mvn jmh:run
+## Performance
 
-# Compare iterations
-mvn jmh:cmp results1/results2
-```
+- 100 classes @ 750 lines: ~20s subsequent build/test  
+- 5000 classes @ 750 lines: ~8-12 min subsequent build/test
 
-## Architecture
+## Critical Notes
 
-```
-src/main/java/com/vibecode/      # ClassGenerator.java (entrypoint)
-src/test/java/                   # Generator tests + generated tests
-benchmarks/                      # JMH benchmarks (BenchmarkMain.java, BenchmarkBuild.java)
-target/generation/test/          # GENERATED CLASSES OUTPUT LOCATION
-```
-
-## Critical Warnings
-
-**⚠️ Generated files go to `target/generation/test/`, NOT `generated/`**
-
-Generated classes are pure computation only (no I/O, HTTP, networking). Each class contains:
-- 50+ static constant fields
-- 64+ methods
-- Inner classes: Node<T>, Result
-- Main() method for standalone execution
-
-## Performance Reference
-
-| Classes | Lines/Class | Total Time (subsequent builds) |
-|---------|-------------|--------------------------------|
-| 100     | 750         | ~20s                           |
-| 5000    | 750         | ~8-12 min                      |
-
-## Tips
-
-1. Start small: `... -Dexec.args="100 750"` before scaling
-2. Skip generation for builds: generated classes persist in `target/generation/test/`
-3. OOM protection: generate in small batches if memory constrained
-4. Skip tests for build timing: `mvn clean compile -DskipTests`
-
-## Troubleshooting
-
-| Issue | Solution |
-|-------|----------|
-| `mvn: not found` | Install Maven: `./vibecode.sh` handles it |
-| Java version error | Ensure Java 17+: `java -version` |
-| Build fails | Run `mvn clean` first |
-| OOM | Generate in smaller batches (e.g., 100 classes) |
-| Test failures | Generated tests are `@Disabled` by default; run `mvn test -DfailIfNoTests=false` |
+1. Generated classes use pure computation only (no I/O, HTTP, networking)
+2. Each class: 50+ static constants, 64+ methods, inner classes Node<T>, Result, main() method
+3. OOM risk: generate in small batches (e.g., 100) if memory constrained
+4. CI optimization: use `mvn --batch-mode` for faster runs
+5. Clean failures: `vibecode.sh` uses `set -e` for immediate exit on any failure
+6. **Generated classes default to `generated/` directory** (can be overridden with `[OUTPUT_DIR]` arg)
+7. **Use `--release 17` instead of `-source 17 -target 17`** in pom.xml to fix system modules location warnings

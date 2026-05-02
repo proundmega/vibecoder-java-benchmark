@@ -19,6 +19,7 @@
         <junit.version>5.10.1</junit.version>
         <mockito.version>5.8.0</mockito.version>
         <jmh.version>1.37</jmh.version>
+        <maven.compiler.release>17</maven.compiler.release>
     </properties>
 
     <dependencies>
