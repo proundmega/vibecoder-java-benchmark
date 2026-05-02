@@ -33,13 +33,14 @@ public class ClassGenerator {
     public static void generate(int count, int targetLines, String path) {
         try {
             int numGenerated = 0;
-            Path parentDir = Path.of("target", "generation", "test");
+            Path parentDir = Path.of(path);
             Files.createDirectories(parentDir);
             
             for (int i = 1; i <= count; i++) {
-                String tag = TAGS[R.nextInt(TAGS.length)];
+                int tagIdx = (i - 1) % TAGS.length;
+                String tag = TAGS[tagIdx];
                 String name = "Class" + tag + "_" + i;
-                int lines = targetLines + R.nextInt(10) - 5;
+                int lines = targetLines;
                 
                 Path javaFile = parentDir.resolve(name + ".java");
                 Files.writeString(javaFile, buildClassFile(name, lines, i));

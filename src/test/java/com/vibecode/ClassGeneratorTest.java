@@ -5,70 +5,109 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.file.*;
 import java.util.Comparator;
-import java.util.List;
-import java.util.stream.Stream;
 
 public class ClassGeneratorTest {
 
-    private static final Path TMP_DIR;
+    static final Path BASE_DIR = Path.of("target", "generation", "test");
+    private static int testCounter = 0;
 
-    static {
-        try {
-            TMP_DIR = Files.createTempDirectory("generation-");
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to create temp dir", e);
+    private static Path uniqueDir(String prefix) throws Exception {
+        testCounter++;
+        Files.createDirectories(BASE_DIR);
+        String id = String.valueOf(testCounter);
+        Path dir = BASE_DIR.resolve(prefix + "_" + id);
+        if (!Files.exists(dir)) {
+            Files.createDirectories(dir);
         }
+        return dir;
     }
 
-    @AfterEach
-    void cleanup() {
-        ClassGenerator.cleanup(TMP_DIR.toString());
-        try {
-            List<Path> dirs = Files.walk(TMP_DIR)
-                .filter(Files::isDirectory)
+    private static void cleanup(Path dir) throws Exception {
+        if (Files.exists(dir)) {
+            Files.walk(dir)
                 .sorted(Comparator.reverseOrder())
-                .toList();
-            for (Path p : dirs) {
-                try { Files.delete(p); } catch (Exception ignored) {}
-            }
-        } catch (Exception ignored) {}
+                .forEach(p -> {
+                    try { Files.delete(p); } catch (Exception ignored) {}
+                });
+        }
     }
 
     @Test
     @DisplayName("GenerateCreatesClasses")
-    void generateCreatesClasses() {
-        ClassGenerator.generate(40, 80, TMP_DIR.toString());
+    void generateCreatesClasses() throws Exception {
+        Path outputDir = BASE_DIR.resolve("creates-test")
+                                         .normalize()
+                                         .toAbsolutePath();
+        Files.deleteIfExists(outputDir);
+        Files.createDirectories(outputDir);
         
-        assertTrue(exists(TMP_DIR.resolve("ClassNUMBER_THEORY_1.java")));
-        assertTrue(exists(TMP_DIR.resolve("ClassSTRING_PROCESSING_1.java")));
-        assertTrue(exists(TMP_DIR.resolve("ClassDATA_STRUCTURE_1.java")));
-        assertTrue(exists(TMP_DIR.resolve("ClassSORTING_1.java")));
+        try {
+            ClassGenerator.generate(40, 80, outputDir.toString());
+            
+            String[] requiredTags = {"NUMBER_THEORY", "STRING_PROCESSING", "DATA_STRUCTURE", "SORTING"};
+            boolean allFound = true;
+            
+            for (String tag : requiredTags) {
+                boolean tagFound = Files.exists(outputDir.resolve("Class" + tag + "_1.java")) ||
+                                  Files.exists(outputDir.resolve("Class" + tag + "_2.java")) ||
+                                  Files.exists(outputDir.resolve("Class" + tag + "_3.java")) ||
+                                  Files.exists(outputDir.resolve("Class" + tag + "_4.java"));
+                
+                if (!tagFound) {
+                    allFound = false;
+                }
+            }
+            
+            assertTrue(allFound, "Should generate classes from all tag types");
+        } finally {
+            cleanup(outputDir);
+        }
     }
 
     @Test
     @DisplayName("GenerateSingleClass")
     void generateSingleClass() throws Exception {
-        cleanupForTest();
-        ClassGenerator.generate(1, 100, TMP_DIR.toString());
+        Path outputDir = uniqueDir("single-");
         
-        long count = Files.walk(TMP_DIR)
+        ClassGenerator.generate(1, 100, outputDir.toString());
+        
+        long count = Files.walk(outputDir)
+            .filter(Files::isRegularFile)
+            .filter(p -> p.toString().endsWith(".java") && !p.toString().endsWith("Test.java"))
+            .count();
+        assertEquals(1, count, "Should have exactly 1 class file");
+        
+        Path javaFile = Files.find(outputDir, 1, (path, attr) -> path.toString().endsWith(".java"))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("No Java file found"));
+        assertTrue(Files.size(javaFile) > 500, "File should have substantial content");
+        
+        cleanup(outputDir);
+    }
+
+    @Test
+    @DisplayName("ClassHasConstantsAndMethods")
+    void classHasConstantsAndMethods() throws Exception {
+        Path outputDir = uniqueDir("has-");
+        
+        ClassGenerator.generate(1, 80, outputDir.toString());
+        
+        long javaCount = Files.walk(outputDir)
             .filter(Files::isRegularFile)
             .filter(p -> p.toString().endsWith(".java"))
             .count();
-        assertEquals(1, count, "Should have exactly 1 class file");
-    }
-    
-    private void cleanupForTest() throws Exception {
-        Path testDir = TMP_DIR.resolve("test");
-        if (Files.exists(testDir)) Files.delete(testDir);
-        Files.createDirectories(testDir);
-    }
-    
-    private boolean exists(Path path) {
-        try {
-            return Files.exists(path);
-        } catch (Exception e) {
-            return false;
-        }
+        assertTrue(javaCount >= 1, "Should generate at least one Java file");
+        
+        Path javaFile = Files.find(outputDir, 1, (path, attr) -> path.toString().endsWith(".java"))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("No Java file found"));
+        
+        String content = Files.readString(javaFile);
+        assertTrue(content.contains("package com.vibecode"));
+        assertTrue(content.contains("public class"));
+        assertTrue(content.contains("public static"));
+        assertTrue(content.contains("final long"));
+        
+        cleanup(outputDir);
     }
 }

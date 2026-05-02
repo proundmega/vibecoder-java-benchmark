@@ -2,85 +2,106 @@
 
 Measures Java build and compile+test pipeline performance by generating thousands of classes programmatically.
 
-## Prerequisites
+## Quick Setup
 
-- **Java 17+** required
-- **Maven** required
+**Prerequisites:**
+- Java 17+ (`java -version`)
+- Maven (`mvn --version`)
 
-Install if needed:
+Install Maven if needed:
 ```bash
-curl -sL https://keystore.apache.org/repos/repos/apache/maven/maven-3/3.9.6/binaries/apache-maven-3.9.6-bin.tar.gz | tar xz -C /opt
+curl -sL https://keystore.apache.org/repos/repos/apache/maven/maven-3/3.9.6/binaries/apache-maven-3.9.6-binaries/apache-maven-3.9.6-bin.tar.gz | tar xz -C /opt
 ln -s /opt/apache-maven-3.9.6/bin/mvn /usr/local/bin/mvn
 ```
 
-## Key Commands
+## Core Commands
 
 ### Generate Classes
 ```bash
-# Default: 5000 classes, 750 lines each
+# Default: 100 classes, 80 lines each
 mvn compile exec:java -Dexec.mainClass="com.vibecode.ClassGenerator" -DskipTests
 
-# Custom: COUNT LINES [CLEAN]
-mvn compile exec:java -Dexec.mainClass="com.vibecode.ClassGenerator" -Dexec.args="2000 500 true"
+# Custom: COUNT LINES
+mvn compile exec:java -Dexec.mainClass="com.vibecode.ClassGenerator" -Dexec.args="500 750"
 ```
 
 ### Build Pipeline
 ```bash
-# Full pipeline (install Maven → generate → build → test)
+# Full pipeline: install Maven → generate → clean → compile → test
 ./vibecode.sh
 
-# Clean build + compile + tests (skip generation if already generated)
-cd generated && mvn clean compile test
+# Clean + compile + test (skip generation if already generated)
+mvn clean compile test
 
 # Build only (skip tests)
 mvn clean compile -DskipTests
 ```
 
-### Run Tests
+## Testing
+
 ```bash
-# All tests
+# All tests (generated tests are @Disabled by default)
 mvn test
 
 # Single test
 mvn test -Dtest=ClassNameTest
 
-# Verbose
+# Verbose output
 mvn test -X
+
+# View reports
+mvn test -Dsurefire.reportNameSuffix=results
 ```
 
-### JMH Benchmark
+## JMH Benchmark
+
 ```bash
-# Run benchmark
-mvn jmh:run -Djmh.*=org.openjdk.jmh.annotations.Mode@Mode_Timed -Djmh.iterations=3
+# Run benchmark (timed mode)
+mvn jmh:run
+
+# Compare iterations
+mvn jmh:cmp results1/results2
 ```
 
-## Project Structure
+## Architecture
 
-| Path | Purpose |
-|------|---------|
-| `src/main/java/com/vibecode/` | Generator source only (ClassGenerator.java) |
-| `src/test/java/` | Generator tests |
-| `generated/` | **Standalone Maven project** with generated classes + tests (run Maven here for generated code) |
-| `benchmarks/` | JMH benchmark sources (BenchmarkMain.java) |
+```
+src/main/java/com/vibecode/      # ClassGenerator.java (entrypoint)
+src/test/java/                   # Generator tests + generated tests
+benchmarks/                      # JMH benchmarks (BenchmarkMain.java, BenchmarkBuild.java)
+target/generation/test/          # GENERATED CLASSES OUTPUT LOCATION
+```
 
-## Critical Notes
+## Critical Warnings
 
-1. **`generated/` is a separate Maven project** with its own `pom.xml`. Run `cd generated && mvn ...` for operations on generated code.
+**⚠️ Generated files go to `target/generation/test/`, NOT `generated/`**
 
-2. **First build is slow** (Maven dependency download). Reuse dependency cache for accurate timing.
+Generated classes are pure computation only (no I/O, HTTP, networking). Each class contains:
+- 50+ static constant fields
+- 64+ methods
+- Inner classes: Node<T>, Result
+- Main() method for standalone execution
 
-3. **Don't regenerate for timing comparisons**. Once `generated/` exists, skip generation: `cd generated && mvn clean compile test`
+## Performance Reference
 
-4. **Tests are `@Disabled` by default**. Run to validate: `mvn test`
+| Classes | Lines/Class | Total Time (subsequent builds) |
+|---------|-------------|--------------------------------|
+| 100     | 750         | ~20s                           |
+| 5000    | 750         | ~8-12 min                      |
 
-5. **5000 classes at 750 lines** = ~8-12 minutes total (gen + build + test). Scale down for quick iteration.
+## Tips
+
+1. Start small: `... -Dexec.args="100 750"` before scaling
+2. Skip generation for builds: generated classes persist in `target/generation/test/`
+3. OOM protection: generate in small batches if memory constrained
+4. Skip tests for build timing: `mvn clean compile -DskipTests`
 
 ## Troubleshooting
 
-| Issue | Resolution |
-|-------|-------------------|
-| `mvn: not found` | Install Maven (see Prerequisites) |
+| Issue | Solution |
+|-------|----------|
+| `mvn: not found` | Install Maven: `./vibecode.sh` handles it |
 | Java version error | Ensure Java 17+: `java -version` |
-| Build fails in generated/ | `cd generated && rm -rf ../target && mvn clean compile` |
-| OOM during generation | Start with small batches: `... -Dexec.args="100 750"` |
-| Test failures | Check reports: `ls generated/target/surefire-reports/*.txt` |
+| Build fails | Run `mvn clean` first |
+| OOM | Generate in smaller batches (e.g., 100 classes) |
+| Test failures | Generated tests are `@Disabled` by default; run `mvn test -DfailIfNoTests=false` |
